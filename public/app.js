@@ -10,6 +10,8 @@ const taskForm = document.querySelector("#task-form");
 const taskInput = document.querySelector("#task-input");
 const taskCount = document.querySelector("#task-count");
 const taskSubmit = document.querySelector("#task-submit");
+const providerSelect = document.querySelector("#provider-select");
+const resultMeta = document.querySelector("#result-meta");
 const taskStatus = document.querySelector("#task-status");
 const taskResult = document.querySelector("#task-result");
 const taskId = document.querySelector("#task-id");
@@ -129,6 +131,7 @@ function renderHistory() {
     view.textContent = "View";
     view.addEventListener("click", () => {
       taskId.textContent = item.id;
+      resultMeta.textContent = item.provider ? `Handled by ${item.provider}${item.reviewed ? " · reviewed" : ""}` : "Saved result";
       resultText.textContent = item.result;
       taskResult.hidden = false;
       taskResult.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -178,7 +181,9 @@ async function initialiseAuth() {
   try {
     const response = await fetch("/api/config", { cache: "no-store" });
     if (!response.ok) throw new Error("NOVA authentication settings are unavailable.");
-    const { clerkPublishableKey } = await response.json();
+    const { clerkPublishableKey, providers = [] } = await response.json();
+    providerSelect.replaceChildren(new Option("NOVA Auto — choose the best available AI", "auto"));
+    for (const provider of providers) providerSelect.add(new Option(provider.label, provider.id));
     if (!clerkPublishableKey || !clerkPublishableKey.startsWith("pk_")) {
       throw new Error("The Clerk publishable key is not configured on the server.");
     }
@@ -215,7 +220,7 @@ taskForm.addEventListener("submit", async event => {
   if (!task || !clerkInstance?.session) return;
   taskSubmit.disabled = true;
   taskSubmit.textContent = "Working…";
-  taskStatus.textContent = "Sending your task securely to Gemini…";
+  taskStatus.textContent = "NOVA is selecting an available AI provider…";
   taskResult.hidden = true;
   try {
     const token = await clerkInstance.session.getToken();
@@ -223,15 +228,16 @@ taskForm.addEventListener("submit", async event => {
     const response = await fetch("/api/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ task })
+      body: JSON.stringify({ task, provider: providerSelect.value })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Task could not be completed.");
     taskId.textContent = data.taskId;
     resultText.textContent = data.result;
+    resultMeta.textContent = `Handled by ${data.provider}${data.reviewed ? ` · reviewed by ${data.reviewer}` : " · single-provider mode"}`;
     taskResult.hidden = false;
-    taskStatus.textContent = "Task completed.";
-    localData.history.push({ id: data.taskId, task, result: data.result, createdAt: data.createdAt });
+    taskStatus.textContent = data.reviewed ? "Task completed and independently reviewed." : "Task completed."; 
+    localData.history.push({ id: data.taskId, task, result: data.result, provider: data.provider, reviewed: data.reviewed, createdAt: data.createdAt });
     localData.history = localData.history.slice(-20);
     saveLocalData();
     renderHistory();
@@ -239,7 +245,7 @@ taskForm.addEventListener("submit", async event => {
     taskStatus.textContent = error.message || "Something went wrong. Please retry.";
   } finally {
     taskSubmit.disabled = false;
-    taskSubmit.textContent = "Send task to Gemini";
+    taskSubmit.textContent = "Send task to NOVA";
   }
 });
 
