@@ -76,3 +76,19 @@ The test suite never prints tokens. Do not put test tokens in source files, GitH
 - Task history is in process memory and is cleared when Render restarts the service.
 - This version delegates tasks to Gemini. It does not yet implement automatic ChatGPT review, correction loops, multi-agent orchestration, or file editing.
 - A successful Render deployment does not by itself prove OAuth sign-in or Gemini execution. Run the integration tests and Clerk Dashboard connection check after deployment.
+
+
+## Android companion dashboard (foundation)
+
+The `public/` directory contains a responsive, installable-web-app foundation for Android browsers. It provides a server health indicator and build-progress view. It does not inject a plugin into the Gemini Android app and does not expose the Gemini API key to the browser.
+
+After deploying the branch, open the service root URL in Chrome on Android. Use Chrome's **Add to Home screen** option to create a home-screen shortcut. The dashboard checks the public `/health` endpoint. Task submission from this UI is intentionally not enabled yet; the next milestone must add authenticated task submission before exposing any task controls.
+
+To preview locally:
+
+```bash
+npm install
+npm start
+```
+
+Then open `http://localhost:3000` in a browser.
