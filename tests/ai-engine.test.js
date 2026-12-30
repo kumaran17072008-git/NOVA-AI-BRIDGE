@@ -36,3 +36,38 @@ test("an unavailable requested provider falls back to automatic routing", () => 
   const providers = [{ id: "gemini" }, { id: "claude" }];
   assert.equal(chooseProvider("Write a story", providers, "openai"), "claude");
 });
+
+test("Gemini receives saved notes only when the caller passes memory context", async () => {
+  const { createNOVAEngine } = await import("../lib/ai-engine.js");
+  const previous = {
+    gemini: process.env.GEMINI_API_KEY,
+    openai: process.env.OPENAI_API_KEY,
+    claude: process.env.ANTHROPIC_API_KEY,
+    claudeModel: process.env.ANTHROPIC_MODEL
+  };
+  process.env.GEMINI_API_KEY = "test-only-key";
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_MODEL;
+  const prompts = [];
+  const engine = createNOVAEngine({
+    models: {
+      generateContent: async ({ contents }) => {
+        prompts.push(contents);
+        return { text: "Test answer" };
+      }
+    }
+  });
+  try {
+    const result = await engine.run("Explain my project", "auto", "Project note: build a mobile assistant");
+    assert.equal(result.result, "Test answer");
+    assert.equal(result.provider, "gemini");
+    assert.equal(result.reviewed, false);
+    assert.match(prompts[0], /Project note: build a mobile assistant/);
+  } finally {
+    if (previous.gemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous.gemini;
+    if (previous.openai === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous.openai;
+    if (previous.claude === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = previous.claude;
+    if (previous.claudeModel === undefined) delete process.env.ANTHROPIC_MODEL; else process.env.ANTHROPIC_MODEL = previous.claudeModel;
+  }
+});
