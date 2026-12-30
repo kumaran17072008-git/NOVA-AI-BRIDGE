@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080d19">
+  <meta name="description" content="NOVA Omni AI Bridge mobile companion dashboard">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+  <title>NOVA Omni AI Bridge</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="NOVA home"><span class="logo">N</span><span>NOVA <small>OMNI AI BRIDGE</small></span></a>
+      <span class="version">MOBILE COMPANION · v0.1</span>
+    </header>
+    <section class="hero">
+      <p class="eyebrow">YOUR AI CONTROL CENTRE</p>
+      <h1>One bridge.<br><span>More possibilities.</span></h1>
+      <p class="intro">A mobile-friendly control panel for your independently built NOVA bridge.</p>
+    </section>
+    <section class="panel status-panel" aria-labelledby="status-heading">
+      <div class="panel-head"><div><p class="eyebrow">CONNECTION</p><h2 id="status-heading">Bridge status</h2></div><span id="status-pill" class="pill pending">Checking</span></div>
+      <p id="status-message" class="muted" role="status">Checking the NOVA server…</p>
+      <div class="status-line"><span>Server endpoint</span><code id="endpoint">/health</code></div>
+      <button id="refresh" class="button secondary" type="button">Refresh status</button>
+    </section>
+    <section class="panel">
+      <p class="eyebrow">BUILD PROGRESS</p><h2>What is ready</h2>
+      <ul class="feature-list">
+        <li><span class="check">✓</span><div><b>Gemini task engine</b><small>Existing server-side Gemini integration</small></div></li>
+        <li><span class="check">✓</span><div><b>Protected MCP endpoint</b><small>OAuth-protected tool access</small></div></li>
+        <li><span class="next">○</span><div><b>Android companion UI</b><small>Mobile dashboard foundation</small></div></li>
+        <li><span class="next">○</span><div><b>Secure task interface</b><small>Next milestone: authenticated task submission</small></div></li>
+      </ul>
+    </section>
+    <aside class="notice"><b>Important</b><p>This is a standalone NOVA companion web app. It does not inject plugins into the Gemini Android app. Gemini API requests remain on the server; never paste API keys into this page.</p></aside>
+    <footer>Built independently · NOVA Omni AI Bridge</footer>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>
