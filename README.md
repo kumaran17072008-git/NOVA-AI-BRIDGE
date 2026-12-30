@@ -1,6 +1,6 @@
 # NOVA AI Bridge
 
-NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server and Android-friendly web companion that delegates tasks to Google Gemini.
+NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server and Android-friendly web companion that routes tasks across configured AI providers, with Google Gemini as the required baseline.
 
 ## Companion app
 
@@ -12,7 +12,7 @@ The `GET /api/config` endpoint returns only the Clerk publishable key needed by 
 
 ## Available tools
 
-- `assign_gemini_task`: sends a task and expected result to Gemini.
+- `assign_gemini_task`: routes a task and expected result through NOVA's configured AI providers.
 - `get_nova_tasks`: lists tasks recorded during the current server process.
 
 ## Authentication and resource protection
@@ -28,7 +28,7 @@ The server sets `discoverable: false`, so unauthenticated clients cannot list to
 - `CLERK_PUBLISHABLE_KEY`: Clerk instance publishable key.
 - `MCP_RESOURCE_URL`: exact public MCP endpoint, including `/mcp`.
 
-The companion reuses `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same Clerk instance; no additional environment variables are required.
+The companion reuses `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same Clerk instance. Optional server-side providers: `OPENAI_API_KEY` (model defaults to `gpt-6-luna`) and `ANTHROPIC_API_KEY` plus `ANTHROPIC_MODEL`. `GEMINI_MODEL` optionally overrides the Gemini model. The `/api/config` endpoint exposes provider names only, never credentials.
 
 For the existing Render service:
 
@@ -90,5 +90,5 @@ The test suite never prints tokens. Do not put test tokens in source files, GitH
 - MCP task history is in process memory and is cleared when Render restarts the service. The companion's recent task history and notes are local to the browser/device and do not sync across devices.
 - Browser local storage is not encrypted by this app. Do not save secrets or sensitive information there.
 - The companion UI requires the same Clerk application to have browser sign-in enabled and its allowed origins/redirect URLs configured for the deployed NOVA domain.
-- This version delegates tasks to Gemini. It does not yet implement automatic ChatGPT review, correction loops, multi-agent orchestration, or file editing.
+- The companion routes tasks to Gemini by default, OpenAI for planning/research prompts when configured, and Claude for writing prompts when configured. If another provider is available, it independently reviews the first answer and returns an improved result. Failed primary providers fall back to Gemini. Optional OpenAI/Anthropic API usage may incur separate provider charges; a ChatGPT subscription does not include API usage. This release does not execute external file/account actions.
 - A successful Render deployment does not by itself prove OAuth sign-in or Gemini execution. Run the integration tests and Clerk Dashboard connection check after deployment.
