@@ -1,8 +1,8 @@
 # NOVA AI Bridge
 
-NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server that delegates tasks to Google Gemini.
+NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server and Android-friendly web companion that delegates tasks to Google Gemini.
 
-## Available tools
+## Companion app\n\nThe `public/` directory contains the Android-friendly web companion. It uses Clerk browser sign-in and sends tasks to the server through the authenticated `POST /api/tasks` endpoint. The backend checks the signed-in Clerk user, validates the task, and limits each account to five submissions per minute. The Gemini API key is used only on the server and is never returned to the browser.\n\nThe companion keeps up to 50 notes and 20 recent task results in browser `localStorage`, under a key scoped to the signed-in Clerk user. This is device/browser-local storage, not encrypted cloud storage or cross-device sync. Browser site-data clearing can erase it. Do not save passwords, API keys, access tokens, or other secrets in local memory.\n\nThe `GET /api/config` endpoint returns only the Clerk publishable key needed by ClerkJS; it never returns the Clerk secret key or Gemini API key.\n\n## Available tools
 
 - `assign_gemini_task`: sends a task and expected result to Gemini.
 - `get_nova_tasks`: lists tasks recorded during the current server process.
@@ -18,7 +18,7 @@ The server sets `discoverable: false`, so unauthenticated clients cannot list to
 - `GEMINI_API_KEY`: Google Gemini API key.
 - `CLERK_SECRET_KEY`: Clerk instance secret key.
 - `CLERK_PUBLISHABLE_KEY`: Clerk instance publishable key.
-- `MCP_RESOURCE_URL`: exact public MCP endpoint, including `/mcp`.
+- `MCP_RESOURCE_URL`: exact public MCP endpoint, including `/mcp`.\n\nThe companion reuses `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same Clerk instance; no additional environment variables are required.
 
 For the existing Render service:
 
@@ -67,13 +67,13 @@ Metadata and missing-token tests run without user tokens. Authenticated integrat
 - `MCP_TEST_VALID_ACCESS_TOKEN`: OAuth access token obtained after completing Clerk sign-in for this MCP resource.
 - `MCP_TEST_EXPIRED_ACCESS_TOKEN`: expired OAuth access token issued by the test instance.
 - `MCP_TEST_WRONG_AUDIENCE_ACCESS_TOKEN`: OAuth access token issued by the same test instance for a different resource.
-- `CLERK_ISSUER_URL`: expected Clerk issuer (defaults to the development issuer above).
+- `CLERK_ISSUER_URL`: expected Clerk issuer (defaults to the development issuer above).\n\nThe companion integration tests also check that the public config contains only the publishable key and that unauthenticated or invalid-token task requests are rejected before Gemini is called.
 
 The test suite never prints tokens. Do not put test tokens in source files, GitHub, screenshots, or chat. Tests that need an unavailable token are reported as skipped, not passed. Complete a real Clerk sign-in with an MCP client to obtain the valid access token for the success and concurrency tests.
 
 ## Current limitations
 
-- Task history is in process memory and is cleared when Render restarts the service.
+- MCP task history is in process memory and is cleared when Render restarts the service. The companion's recent task history and notes are local to the browser/device and do not sync across devices.\n- Browser local storage is not encrypted by this app. Do not save secrets or sensitive information there.\n- The companion UI requires the same Clerk application to have browser sign-in enabled and its allowed origins/redirect URLs configured for the deployed NOVA domain.
 - This version delegates tasks to Gemini. It does not yet implement automatic ChatGPT review, correction loops, multi-agent orchestration, or file editing.
 - A successful Render deployment does not by itself prove OAuth sign-in or Gemini execution. Run the integration tests and Clerk Dashboard connection check after deployment.
 
