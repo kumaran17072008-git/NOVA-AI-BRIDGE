@@ -105,8 +105,8 @@ app.post("/api/tasks", async (req, res) => {
       createdAt: new Date(now).toISOString()
     });
   } catch (error) {
-    console.error("Authenticated Gemini task failed:", error);
-    return res.status(502).json({ error: "Gemini could not complete this task. Please try again." });
+    console.error("Authenticated NOVA task failed:", error);
+    return res.status(502).json({ error: "NOVA could not complete this task. Please try again." });
   }
 });
 
@@ -121,7 +121,7 @@ app.get("/health", (req, res) => {
 function createServer() {
   const server = new McpServer({
     name: "NOVA AI Bridge",
-    version: "3.1.0"
+    version: "3.2.0"
   });
 
   clerkInstrumentServer(server);
