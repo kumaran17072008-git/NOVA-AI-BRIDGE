@@ -1,0 +1,10 @@
+{
+  "name": "NOVA Omni AI Bridge",
+  "short_name": "NOVA Bridge",
+  "description": "Mobile companion dashboard for NOVA Omni AI Bridge",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080d19",
+  "theme_color": "#080d19",
+  "icons": []
+}
