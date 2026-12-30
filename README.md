@@ -7,13 +7,13 @@ NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server that de
 - `assign_gemini_task`: sends a task and expected result to Gemini.
 - `get_nova_tasks`: lists tasks recorded during the current server process.
 
-## Authentication
+## Authentication and resource protection
 
-Clerk handles OAuth sign-in and consent. The server verifies Clerk access tokens, including the MCP resource audience and required scope, before serving tools. Keep all API keys and secret keys in your hosting provider's secret settings.
+Clerk handles OAuth sign-in and consent. The server uses Clerk's `clerkInstrumentHandler()` with the exact `MCP_RESOURCE_URL`. With supported Clerk SDK versions, it accepts OAuth access tokens (not Clerk browser/session tokens) and verifies the token signature, expiry, configured resource audience, and required `profile` scope. Missing or rejected tokens receive a Bearer `WWW-Authenticate` challenge pointing to the protected-resource metadata.
+
+The server sets `discoverable: false`, so unauthenticated clients cannot list tool names or schemas. Keep all API keys and secret keys in the hosting provider's secret settings.
 
 ## Required environment variables
-
-Set these in your hosting provider's environment settings:
 
 - `GEMINI_API_KEY`: Google Gemini API key.
 - `CLERK_SECRET_KEY`: Clerk instance secret key.
@@ -26,32 +26,53 @@ For the existing Render service:
 MCP_RESOURCE_URL=https://nova-ai-bridge.onrender.com/mcp
 ```
 
-Never commit secret values to GitHub or send them in chat.
+The configured Clerk issuer is:
 
-## Clerk setup required before OAuth works
+```text
+https://intense-meerkat-4805.clerk.accounts.dev
+```
 
-1. Create or select a Clerk application.
-2. In Clerk Dashboard, open **Agents → MCP servers** and register the exact `MCP_RESOURCE_URL`.
-3. Enable public MCP clients / Client ID Metadata Documents (CIMD) if that is the intended client access policy. Keep PKCE enabled.
-4. Ensure the Clerk instance has audience claims enabled and the `profile` scope available.
-5. Add `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, and `MCP_RESOURCE_URL` to Render environment settings.
-6. Deploy the service and run Clerk's MCP connection check before connecting a client.
+Never commit secret values or access tokens to GitHub or send them in chat.
 
-## MCP discovery endpoints
+## Clerk setup
 
-- `/mcp` — OAuth-protected MCP endpoint.
-- `/.well-known/oauth-protected-resource/mcp` — protected resource metadata.
-- `/.well-known/oauth-authorization-server` — compatibility authorization-server metadata.
+1. In Clerk Dashboard, open **Agents → MCP servers** and register the exact URL `https://nova-ai-bridge.onrender.com/mcp`.
+2. Confirm **Include Audience** is enabled for OAuth access tokens. Re-authorize clients after enabling it so new tokens contain the exact MCP resource audience.
+3. Keep PKCE enabled. Enable public MCP clients / CIMD only if that matches the intended client access policy.
+4. Ensure the `profile` scope is available.
+5. Keep `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, and `MCP_RESOURCE_URL` in Render environment settings.
+6. Deploy, then use Clerk Dashboard **Re-test connection**.
 
-## Render migration checklist
+## Discovery endpoints
 
-- Keep `GEMINI_API_KEY` secret.
-- Add the two Clerk keys and `MCP_RESOURCE_URL`.
-- Do not remove the old `NOVA_ACCESS_TOKEN` until OAuth is deployed and verified. This version no longer reads it.
-- Render must use Node.js 22.18 or later.
+- `/mcp` — protected MCP endpoint.
+- `/.well-known/oauth-protected-resource/mcp` — public RFC 9728 protected-resource metadata; advertises the exact resource and Clerk authorization server.
+- `/.well-known/oauth-authorization-server` — compatibility discovery endpoint backed by Clerk.
+
+## Stateless request lifecycle
+
+The MCP SDK's `createMcpHandler(createServer)` factory creates a fresh MCP server/transport for each HTTP request. Tool definitions are registered on each fresh server. Task history remains in process memory, shared by the application, and is limited to the latest 100 records.
+
+## Tests
+
+Run:
+
+```bash
+npm test
+```
+
+Metadata and missing-token tests run without user tokens. Authenticated integration tests require test-only environment variables and a dedicated Clerk development/test instance:
+
+- `MCP_TEST_BASE_URL`: server base URL (defaults to `http://127.0.0.1:3000`).
+- `MCP_TEST_VALID_ACCESS_TOKEN`: OAuth access token obtained after completing Clerk sign-in for this MCP resource.
+- `MCP_TEST_EXPIRED_ACCESS_TOKEN`: expired OAuth access token issued by the test instance.
+- `MCP_TEST_WRONG_AUDIENCE_ACCESS_TOKEN`: OAuth access token issued by the same test instance for a different resource.
+- `CLERK_ISSUER_URL`: expected Clerk issuer (defaults to the development issuer above).
+
+The test suite never prints tokens. Do not put test tokens in source files, GitHub, screenshots, or chat. Tests that need an unavailable token are reported as skipped, not passed. Complete a real Clerk sign-in with an MCP client to obtain the valid access token for the success and concurrency tests.
 
 ## Current limitations
 
-- Task history is held in process memory, limited to the latest 100 records, and is cleared when the service restarts.
+- Task history is in process memory and is cleared when Render restarts the service.
 - This version delegates tasks to Gemini. It does not yet implement automatic ChatGPT review, correction loops, multi-agent orchestration, or file editing.
-- OAuth connection and Gemini task execution have not yet been verified on the deployed Render service.
+- A successful Render deployment does not by itself prove OAuth sign-in or Gemini execution. Run the integration tests and Clerk Dashboard connection check after deployment.
