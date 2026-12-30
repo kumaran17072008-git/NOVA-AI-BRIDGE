@@ -43,6 +43,8 @@
           <label for="provider-select">AI routing</label>
           <select id="provider-select" class="provider-select"><option value="auto">NOVA Auto — choose the best available AI</option></select>
           <p class="muted provider-hint">Provider choices appear when they are configured securely on the server.</p>
+          <label class="memory-toggle"><input id="memory-context-toggle" type="checkbox"> Include my saved notes as context for this task</label>
+          <p class="muted memory-hint">Notes are sent to the selected AI provider only when you enable this option.</p>
           <label for="task-input">What should NOVA work on?</label>
           <textarea id="task-input" maxlength="12000" rows="5" placeholder="Describe the task and the result you expect…" required></textarea>
           <div class="form-meta"><span>Up to 12,000 characters</span><span id="task-count">0 / 12,000</span></div>
