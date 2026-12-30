@@ -65,9 +65,11 @@ The MCP SDK's `createMcpHandler(createServer)` factory creates a fresh MCP serve
 
 ## Tests
 
-Run:
+Start the server in one terminal with the required environment variables, then run the tests in a second terminal:
 
 ```bash
+npm start
+# in another terminal
 npm test
 ```
 
