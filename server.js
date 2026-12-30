@@ -47,7 +47,7 @@ const novaAI = createNOVAEngine(ai);
 const app = express();
 const tasks = [];
 const taskRateLimits = new Map();
-const taskRequestSchema = z.object({ task: z.string().trim().min(1).max(12000), provider: z.enum(["auto", "gemini", "openai", "claude"]).default("auto") }).strict();
+const taskRequestSchema = z.object({ task: z.string().trim().min(1).max(12000), provider: z.enum(["auto", "gemini", "openai", "claude"]).default("auto"), memoryContext: z.string().max(6000).default("") }).strict();
 const mcpAuthOptions = {
   resourceUrl,
   requiredScopes: ["profile"],
@@ -93,7 +93,7 @@ app.post("/api/tasks", async (req, res) => {
 
   const taskId = `NOVA-${now}-${Math.random().toString(36).slice(2, 8)}`;
   try {
-    const outcome = await novaAI.run(parsed.data.task, parsed.data.provider);
+    const outcome = await novaAI.run(parsed.data.task, parsed.data.provider, parsed.data.memoryContext);
 
     return res.json({
       taskId,
@@ -114,7 +114,7 @@ app.get("/health", (req, res) => {
   res.json({
     status: "NOVA AI Bridge is running",
     version: "3.2.0",
-    feature: "Gemini task manager with Clerk OAuth"
+    feature: "Multi-provider NOVA AI task manager with Clerk OAuth"
   });
 });
 
@@ -129,7 +129,7 @@ function createServer() {
   server.registerTool(
     "assign_gemini_task",
     {
-      description: "Assign a task to Gemini and receive its result.",
+      description: "Assign a task to NOVA AI routing and receive its result, with independent review when another provider is configured.",
       inputSchema: {
         task: z.string().min(1).max(10000),
         expected_result: z.string().min(1).max(2000)
