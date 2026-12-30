@@ -30,7 +30,7 @@
     <section id="auth-panel" class="panel" aria-labelledby="auth-heading">
       <p class="eyebrow">SECURE ACCESS</p>
       <h2 id="auth-heading">Sign in to NOVA</h2>
-      <p class="muted">Your session protects task submission. The Gemini API key stays on the server.</p>
+      <p class="muted">Your session protects task submission. AI provider credentials stay on the server and are never sent to your browser.</p>
       <div id="sign-in"></div>
       <p id="auth-error" class="error" role="alert" hidden></p>
     </section>
@@ -38,16 +38,19 @@
     <section id="workspace" hidden>
       <section class="panel">
         <div class="panel-head"><div><p class="eyebrow">AI WORKSPACE</p><h2>Assign a task</h2></div><div id="user-button"></div></div>
-        <p class="muted">NOVA securely sends your task to Gemini and returns the result.</p>
+        <p class="muted">NOVA selects an available AI provider, then uses a second provider to review the answer when one is configured.</p>
         <form id="task-form">
-          <label for="task-input">What should Gemini work on?</label>
+          <label for="provider-select">AI routing</label>
+          <select id="provider-select" class="provider-select"><option value="auto">NOVA Auto — choose the best available AI</option></select>
+          <p class="muted provider-hint">Provider choices appear when they are configured securely on the server.</p>
+          <label for="task-input">What should NOVA work on?</label>
           <textarea id="task-input" maxlength="12000" rows="5" placeholder="Describe the task and the result you expect…" required></textarea>
           <div class="form-meta"><span>Up to 12,000 characters</span><span id="task-count">0 / 12,000</span></div>
-          <button id="task-submit" class="button primary" type="submit">Send task to Gemini</button>
+          <button id="task-submit" class="button primary" type="submit">Send task to NOVA</button>
         </form>
         <p id="task-status" class="muted" role="status"></p>
         <section id="task-result" class="result" hidden aria-live="polite">
-          <div class="result-head"><b>Gemini result</b><span id="task-id"></span></div>
+          <div class="result-head"><b>NOVA result</b><span id="result-meta">AI route pending</span></div><div class="result-id" id="task-id"></div>
           <pre id="result-text"></pre>
         </section>
       </section>
