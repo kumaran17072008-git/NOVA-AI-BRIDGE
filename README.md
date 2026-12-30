@@ -1,10 +1,18 @@
 # NOVA AI Bridge
 
-NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server that delegates tasks to Google Gemini.
+NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server and Android-friendly web companion that routes tasks across configured AI providers, with Google Gemini as the required baseline.
+
+## Companion app
+
+The `public/` directory contains the Android-friendly web companion. It uses Clerk browser sign-in and sends tasks to the server through the authenticated `POST /api/tasks` endpoint. The backend checks the signed-in Clerk user, validates the task, and limits each account to five submissions per minute per running server instance. All AI provider API keys are used only on the server and are never returned to the browser.
+
+The companion keeps up to 50 notes and 20 recent task results in browser `localStorage`, under a key scoped to the signed-in Clerk user. This is device/browser-local storage, not encrypted cloud storage or cross-device sync. Browser site-data clearing can erase it. Notes are not sent to an AI provider unless the user checks the explicit 'Include my saved notes' option for a task. Do not save passwords, API keys, access tokens, or other secrets in local memory.
+
+The `GET /api/config` endpoint returns the Clerk publishable key needed by ClerkJS and non-secret provider names; it never returns any provider API key or the Clerk secret key.
 
 ## Available tools
 
-- `assign_gemini_task`: sends a task and expected result to Gemini.
+- `assign_gemini_task`: routes a task and expected result through NOVA's configured AI providers.
 - `get_nova_tasks`: lists tasks recorded during the current server process.
 
 ## Authentication and resource protection
@@ -19,6 +27,8 @@ The server sets `discoverable: false`, so unauthenticated clients cannot list to
 - `CLERK_SECRET_KEY`: Clerk instance secret key.
 - `CLERK_PUBLISHABLE_KEY`: Clerk instance publishable key.
 - `MCP_RESOURCE_URL`: exact public MCP endpoint, including `/mcp`.
+
+The companion reuses `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same Clerk instance. Optional server-side providers: `OPENAI_API_KEY` (model defaults to `gpt-6-luna`) and `ANTHROPIC_API_KEY` plus `ANTHROPIC_MODEL`. `GEMINI_MODEL` optionally overrides the Gemini model. The `/api/config` endpoint exposes provider names only, never credentials.
 
 For the existing Render service:
 
@@ -55,9 +65,11 @@ The MCP SDK's `createMcpHandler(createServer)` factory creates a fresh MCP serve
 
 ## Tests
 
-Run:
+Start the server in one terminal with the required environment variables, then run the tests in a second terminal:
 
 ```bash
+npm start
+# in another terminal
 npm test
 ```
 
@@ -69,10 +81,14 @@ Metadata and missing-token tests run without user tokens. Authenticated integrat
 - `MCP_TEST_WRONG_AUDIENCE_ACCESS_TOKEN`: OAuth access token issued by the same test instance for a different resource.
 - `CLERK_ISSUER_URL`: expected Clerk issuer (defaults to the development issuer above).
 
+The companion integration tests check that public config contains no secret keys and that unauthenticated or invalid-token task requests are rejected before an AI provider is called. Provider-routing unit tests run without network access.
+
 The test suite never prints tokens. Do not put test tokens in source files, GitHub, screenshots, or chat. Tests that need an unavailable token are reported as skipped, not passed. Complete a real Clerk sign-in with an MCP client to obtain the valid access token for the success and concurrency tests.
 
 ## Current limitations
 
-- Task history is in process memory and is cleared when Render restarts the service.
-- This version delegates tasks to Gemini. It does not yet implement automatic ChatGPT review, correction loops, multi-agent orchestration, or file editing.
+- MCP task history is in process memory and is cleared when Render restarts the service. The companion's recent task history and notes are local to the browser/device and do not sync across devices.
+- Browser local storage is not encrypted by this app. Do not save secrets or sensitive information there.
+- The companion UI requires the same Clerk application to have browser sign-in enabled and its allowed origins/redirect URLs configured for the deployed NOVA domain.
+- The companion routes tasks to Gemini by default, OpenAI for planning/research prompts when configured, and Claude for writing prompts when configured. If another provider is available, it independently reviews the first answer and returns an improved result. Failed primary providers fall back to Gemini. Optional OpenAI/Anthropic API usage may incur separate provider charges; a ChatGPT subscription does not include API usage. This release does not execute external file/account actions.
 - A successful Render deployment does not by itself prove OAuth sign-in or Gemini execution. Run the integration tests and Clerk Dashboard connection check after deployment.

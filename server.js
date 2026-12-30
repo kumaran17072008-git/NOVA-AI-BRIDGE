@@ -7,8 +7,10 @@ import {
 } from "@clerk/mcp-tools/express";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import express from "express";
+import { clerkMiddleware, getAuth } from "@clerk/express";
 import cors from "cors";
 import * as z from "zod/v4";
+import { createNOVAEngine, availableProviders } from "./lib/ai-engine.js";
 
 const requiredEnv = [
   "GEMINI_API_KEY",
@@ -41,29 +43,85 @@ if (process.env.NODE_ENV === "production" && parsedResourceUrl.protocol !== "htt
 }
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const novaAI = createNOVAEngine(ai);
 const app = express();
 const tasks = [];
+const taskRateLimits = new Map();
+const taskRequestSchema = z.object({ task: z.string().trim().min(1).max(12000), provider: z.enum(["auto", "gemini", "openai", "claude"]).default("auto"), memoryContext: z.string().max(6000).default("") }).strict();
 const mcpAuthOptions = {
   resourceUrl,
   requiredScopes: ["profile"],
   discoverable: false
 };
 
+app.use("/api", clerkMiddleware());
 app.use(cors({ exposedHeaders: ["WWW-Authenticate"] }));
-app.use(express.json());
+app.use(express.json({ limit: "20kb" }));
+app.use(express.static("public", { extensions: ["html"] }));
+
+app.get("/api/config", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ clerkPublishableKey: process.env.CLERK_PUBLISHABLE_KEY, providers: availableProviders().map(({ id, label }) => ({ id, label })) });
+});
+
+app.post("/api/tasks", async (req, res) => {
+  const auth = getAuth(req);
+  if (!auth.isAuthenticated || !auth.userId) {
+    return res.status(401).json({ error: "Sign in to use NOVA." });
+  }
+
+  const parsed = taskRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Enter a task between 1 and 12,000 characters." });
+  }
+
+  const now = Date.now();
+  const limit = taskRateLimits.get(auth.userId) ?? { count: 0, resetAt: now + 60_000 };
+  if (now >= limit.resetAt) {
+    limit.count = 0;
+    limit.resetAt = now + 60_000;
+  }
+  if (limit.count >= 5) {
+    return res.status(429).json({ error: "Task limit reached. Please wait a minute and try again." });
+  }
+  limit.count += 1;
+  taskRateLimits.set(auth.userId, limit);
+  if (taskRateLimits.size > 1000) {
+    const oldestKey = taskRateLimits.keys().next().value;
+    if (oldestKey) taskRateLimits.delete(oldestKey);
+  }
+
+  const taskId = `NOVA-${now}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    const outcome = await novaAI.run(parsed.data.task, parsed.data.provider, parsed.data.memoryContext);
+
+    return res.json({
+      taskId,
+      status: "completed",
+      result: outcome.result,
+      provider: outcome.provider,
+      reviewer: outcome.reviewer,
+      reviewed: outcome.reviewed,
+      createdAt: new Date(now).toISOString()
+    });
+  } catch (error) {
+    console.error("Authenticated NOVA task failed:", error);
+    return res.status(502).json({ error: "NOVA could not complete this task. Please try again." });
+  }
+});
 
 app.get("/health", (req, res) => {
   res.json({
     status: "NOVA AI Bridge is running",
-    version: "3.1.0",
-    feature: "Gemini task manager with Clerk OAuth"
+    version: "3.2.0",
+    feature: "Multi-provider NOVA AI task manager with Clerk OAuth"
   });
 });
 
 function createServer() {
   const server = new McpServer({
     name: "NOVA AI Bridge",
-    version: "3.1.0"
+    version: "3.2.0"
   });
 
   clerkInstrumentServer(server);
@@ -71,7 +129,7 @@ function createServer() {
   server.registerTool(
     "assign_gemini_task",
     {
-      description: "Assign a task to Gemini and receive its result.",
+      description: "Assign a task to NOVA AI routing and receive its result, with independent review when another provider is configured.",
       inputSchema: {
         task: z.string().min(1).max(10000),
         expected_result: z.string().min(1).max(2000)
@@ -91,24 +149,11 @@ function createServer() {
       if (tasks.length > 100) tasks.shift();
 
       try {
-        const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: `
-You are a member of the NOVA AI development team.
-
-TASK:
-${task}
-
-EXPECTED RESULT:
-${expected_result}
-
-Complete the task and explain your result clearly.
-Do not claim to have changed external files.
-`
-        });
-
+        const outcome = await novaAI.run(`${task}\n\nExpected result:\n${expected_result}`);
         record.status = "completed";
-        record.result = response.text ?? "No result returned.";
+        record.result = outcome.result;
+        record.assignedTo = outcome.provider;
+        record.reviewedBy = outcome.reviewer;
       } catch (error) {
         console.error("Gemini task failed:", error);
         record.status = "failed";
@@ -168,5 +213,5 @@ app.all(
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`NOVA AI Bridge 3.1.0 running on port ${PORT}`);
+  console.log(`NOVA AI Bridge 3.2.0 running on port ${PORT}`);
 });

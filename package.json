@@ -1,6 +1,6 @@
 {
   "name": "nova-ai-bridge",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "description": "OAuth-protected MCP server that delegates tasks to Google Gemini",
