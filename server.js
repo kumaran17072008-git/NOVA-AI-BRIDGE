@@ -1,50 +1,77 @@
-
 import { GoogleGenAI } from "@google/genai";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
-import { z } from "zod";
+import {
+  clerkInstrumentHandler,
+  clerkInstrumentServer,
+  authorizationServerMetadataHandler,
+  protectedResourceMetadataHandler
+} from "@clerk/mcp-tools/express";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import express from "express";
+import cors from "cors";
+import * as z from "zod/v4";
 
-const apiKey = process.env.GEMINI_API_KEY;
-const accessToken = process.env.NOVA_ACCESS_TOKEN;
+const requiredEnv = [
+  "GEMINI_API_KEY",
+  "CLERK_SECRET_KEY",
+  "CLERK_PUBLISHABLE_KEY",
+  "MCP_RESOURCE_URL"
+];
 
-if (!apiKey || !accessToken) {
-  throw new Error("Missing required environment variables.");
+for (const name of requiredEnv) {
+  if (!process.env[name]) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
 }
 
-const ai = new GoogleGenAI({ apiKey });
-const app = createMcpExpressApp({ host: "0.0.0.0" });
+const resourceUrl = process.env.MCP_RESOURCE_URL;
+const parsedResourceUrl = new URL(resourceUrl);
 
+if (parsedResourceUrl.pathname !== "/mcp" || parsedResourceUrl.search || parsedResourceUrl.hash) {
+  throw new Error("MCP_RESOURCE_URL must be the full MCP endpoint ending in /mcp, without query or fragment.");
+}
+
+if (process.env.NODE_ENV === "production" && parsedResourceUrl.protocol !== "https:") {
+  throw new Error("MCP_RESOURCE_URL must use HTTPS in production.");
+}
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const app = express();
 const tasks = [];
+const mcpAuthOptions = {
+  resourceUrl,
+  requiredScopes: ["profile"]
+};
+
+app.use(cors({ exposedHeaders: ["WWW-Authenticate"] }));
+app.use(express.json());
 
 app.get("/health", (req, res) => {
   res.json({
     status: "NOVA AI Bridge is running",
-    version: "2.0.0",
-    feature: "AI Task Manager"
+    version: "3.0.0",
+    feature: "Gemini task manager with Clerk OAuth"
   });
 });
 
-app.post("/mcp", async (req, res) => {
-  if (req.headers.authorization !== `Bearer ${accessToken}`) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-
+function createServer() {
   const server = new McpServer({
     name: "NOVA AI Bridge",
-    version: "2.0.0"
+    version: "3.0.0"
   });
 
-  server.tool(
+  clerkInstrumentServer(server);
+
+  server.registerTool(
     "assign_gemini_task",
-    "Assign a task to Gemini and receive its result.",
     {
-      task: z.string().min(1).max(10000),
-      expected_result: z.string().min(1).max(2000)
+      description: "Assign a task to Gemini and receive its result.",
+      inputSchema: {
+        task: z.string().min(1).max(10000),
+        expected_result: z.string().min(1).max(2000)
+      }
     },
     async ({ task, expected_result }) => {
       const taskId = `NOVA-${Date.now()}`;
-
       const record = {
         taskId,
         task,
@@ -54,6 +81,7 @@ app.post("/mcp", async (req, res) => {
       };
 
       tasks.push(record);
+      if (tasks.length > 100) tasks.shift();
 
       try {
         const response = await ai.models.generateContent({
@@ -74,31 +102,35 @@ Do not claim to have changed external files.
 
         record.status = "completed";
         record.result = response.text ?? "No result returned.";
+      } catch (error) {
+        console.error("Gemini task failed:", error);
+        record.status = "failed";
+        record.result = "Gemini could not complete this task. Please retry.";
 
         return {
           content: [{
             type: "text",
             text: JSON.stringify(record, null, 2)
-          }]
-        };
-      } catch (error) {
-        record.status = "failed";
-
-        return {
-          content: [{
-            type: "text",
-            text: `Task ${taskId} failed. Please retry.`
           }],
           isError: true
         };
       }
+
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify(record, null, 2)
+        }]
+      };
     }
   );
 
-  server.tool(
+  server.registerTool(
     "get_nova_tasks",
-    "View tasks assigned to Gemini during this server session.",
-    {},
+    {
+      description: "View Gemini tasks recorded during the current server process.",
+      inputSchema: {}
+    },
     async () => ({
       content: [{
         type: "text",
@@ -107,29 +139,26 @@ Do not claim to have changed external files.
     })
   );
 
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined
-  });
+  return server;
+}
 
-  try {
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
+app.all(
+  "/mcp",
+  clerkInstrumentHandler(createMcpHandler(createServer), mcpAuthOptions)
+);
 
-    res.on("close", () => {
-      transport.close();
-      server.close();
-    });
-  } catch (error) {
-    console.error("MCP error:", error);
+app.all(
+  "/.well-known/oauth-protected-resource/mcp",
+  protectedResourceMetadataHandler(mcpAuthOptions)
+);
 
-    if (!res.headersSent) {
-      res.status(500).json({ error: "Internal server error" });
-    }
-  }
-});
+app.all(
+  "/.well-known/oauth-authorization-server",
+  authorizationServerMetadataHandler()
+);
 
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`NOVA AI Bridge running on port ${PORT}`);
+  console.log(`NOVA AI Bridge 3.0.0 running on port ${PORT}`);
 });
