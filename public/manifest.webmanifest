@@ -1,10 +1,19 @@
 {
-  "name": "NOVA Omni AI Bridge",
-  "short_name": "NOVA Bridge",
-  "description": "Mobile companion dashboard for NOVA Omni AI Bridge",
+  "name": "NOVA AI",
+  "short_name": "NOVA",
+  "description": "Your personal multi-AI workspace",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#080d19",
   "theme_color": "#080d19",
-  "icons": []
+  "icons": [
+    {
+      "src": "/icons/nova.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
