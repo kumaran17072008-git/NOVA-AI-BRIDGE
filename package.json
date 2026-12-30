@@ -1,0 +1,16 @@
+
+{
+  "name": "nova-ai-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Connect Gemini AI with ChatGPT",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google/genai": "latest",
+    "@modelcontextprotocol/sdk": "latest",
+    "zod": "latest"
+  }
+}
