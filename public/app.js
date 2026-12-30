@@ -11,6 +11,7 @@ const taskInput = document.querySelector("#task-input");
 const taskCount = document.querySelector("#task-count");
 const taskSubmit = document.querySelector("#task-submit");
 const providerSelect = document.querySelector("#provider-select");
+const memoryContextToggle = document.querySelector("#memory-context-toggle");
 const resultMeta = document.querySelector("#result-meta");
 const taskStatus = document.querySelector("#task-status");
 const taskResult = document.querySelector("#task-result");
@@ -228,7 +229,7 @@ taskForm.addEventListener("submit", async event => {
     const response = await fetch("/api/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ task, provider: providerSelect.value })
+      body: JSON.stringify({ task, provider: providerSelect.value, memoryContext: memoryContextToggle.checked ? localData.memories.map(item => item.text).join("\\n").slice(0, 6000) : "" })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Task could not be completed.");
