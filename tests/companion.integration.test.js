@@ -12,6 +12,8 @@ test("companion config exposes only the Clerk publishable key", async () => {
   assert.match(config.clerkPublishableKey, /^pk_/);
   assert.equal(Object.hasOwn(config, "clerkSecretKey"), false);
   assert.equal(Object.hasOwn(config, "geminiApiKey"), false);
+  assert.ok(Array.isArray(config.providers));
+  assert.equal(config.providers.some(provider => Object.hasOwn(provider, "apiKey")), false);
 });
 
 test("task submission rejects requests without an authenticated Clerk session", async () => {
