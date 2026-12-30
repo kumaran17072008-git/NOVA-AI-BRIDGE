@@ -4,7 +4,7 @@ NOVA AI Bridge is an OAuth-protected Model Context Protocol (MCP) server and And
 
 ## Companion app
 
-The `public/` directory contains the Android-friendly web companion. It uses Clerk browser sign-in and sends tasks to the server through the authenticated `POST /api/tasks` endpoint. The backend checks the signed-in Clerk user, validates the task, and limits each account to five submissions per minute. The Gemini API key is used only on the server and is never returned to the browser.
+The `public/` directory contains the Android-friendly web companion. It uses Clerk browser sign-in and sends tasks to the server through the authenticated `POST /api/tasks` endpoint. The backend checks the signed-in Clerk user, validates the task, and limits each account to five submissions per minute per running server instance. The Gemini API key is used only on the server and is never returned to the browser.
 
 The companion keeps up to 50 notes and 20 recent task results in browser `localStorage`, under a key scoped to the signed-in Clerk user. This is device/browser-local storage, not encrypted cloud storage or cross-device sync. Browser site-data clearing can erase it. Do not save passwords, API keys, access tokens, or other secrets in local memory.
 
