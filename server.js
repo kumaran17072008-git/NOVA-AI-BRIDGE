@@ -26,8 +26,14 @@ for (const name of requiredEnv) {
 const resourceUrl = process.env.MCP_RESOURCE_URL;
 const parsedResourceUrl = new URL(resourceUrl);
 
-if (parsedResourceUrl.pathname !== "/mcp" || parsedResourceUrl.search || parsedResourceUrl.hash) {
-  throw new Error("MCP_RESOURCE_URL must be the full MCP endpoint ending in /mcp, without query or fragment.");
+if (
+  parsedResourceUrl.pathname !== "/mcp" ||
+  parsedResourceUrl.search ||
+  parsedResourceUrl.hash ||
+  parsedResourceUrl.username ||
+  parsedResourceUrl.password
+) {
+  throw new Error("MCP_RESOURCE_URL must be the exact public MCP endpoint ending in /mcp, without credentials, query, or fragment.");
 }
 
 if (process.env.NODE_ENV === "production" && parsedResourceUrl.protocol !== "https:") {
@@ -39,7 +45,8 @@ const app = express();
 const tasks = [];
 const mcpAuthOptions = {
   resourceUrl,
-  requiredScopes: ["profile"]
+  requiredScopes: ["profile"],
+  discoverable: false
 };
 
 app.use(cors({ exposedHeaders: ["WWW-Authenticate"] }));
@@ -48,7 +55,7 @@ app.use(express.json());
 app.get("/health", (req, res) => {
   res.json({
     status: "NOVA AI Bridge is running",
-    version: "3.0.0",
+    version: "3.1.0",
     feature: "Gemini task manager with Clerk OAuth"
   });
 });
@@ -56,7 +63,7 @@ app.get("/health", (req, res) => {
 function createServer() {
   const server = new McpServer({
     name: "NOVA AI Bridge",
-    version: "3.0.0"
+    version: "3.1.0"
   });
 
   clerkInstrumentServer(server);
@@ -71,7 +78,7 @@ function createServer() {
       }
     },
     async ({ task, expected_result }) => {
-      const taskId = `NOVA-${Date.now()}`;
+      const taskId = `NOVA-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const record = {
         taskId,
         task,
@@ -142,16 +149,17 @@ Do not claim to have changed external files.
   return server;
 }
 
-app.all(
-  "/mcp",
-  clerkInstrumentHandler(createMcpHandler(createServer), mcpAuthOptions)
-);
+// MCP SDK 2.x creates a fresh server and stateless transport per request.
+const mcpHandler = createMcpHandler(createServer);
+const authenticatedMcpHandler = clerkInstrumentHandler(mcpHandler, mcpAuthOptions);
 
+app.all("/mcp", authenticatedMcpHandler);
+
+// Public OAuth discovery endpoints; protected-resource metadata points to Clerk.
 app.all(
   "/.well-known/oauth-protected-resource/mcp",
   protectedResourceMetadataHandler(mcpAuthOptions)
 );
-
 app.all(
   "/.well-known/oauth-authorization-server",
   authorizationServerMetadataHandler()
@@ -160,5 +168,5 @@ app.all(
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`NOVA AI Bridge 3.0.0 running on port ${PORT}`);
+  console.log(`NOVA AI Bridge 3.1.0 running on port ${PORT}`);
 });
