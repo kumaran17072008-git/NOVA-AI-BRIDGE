@@ -1,17 +1,23 @@
-
 {
   "name": "nova-ai-bridge",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Connect Gemini AI with ChatGPT",
+  "description": "OAuth-protected MCP server that delegates tasks to Gemini",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
+    "@clerk/express": "latest",
+    "@clerk/mcp-tools": "latest",
     "@google/genai": "latest",
-    "@modelcontextprotocol/sdk": "latest",
-    "express": "latest",
-    "zod": "latest"
+    "@modelcontextprotocol/node": "latest",
+    "@modelcontextprotocol/server": "latest",
+    "cors": "latest",
+    "express": "^5.1.0",
+    "zod": "^4.2.0"
   }
 }
